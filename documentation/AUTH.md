@@ -72,7 +72,10 @@ L'authentification est geree par :
 
 ## Stockage de session
 
-Le frontend stocke seulement l'access token dans `sessionStorage`.
+Le frontend stocke l'access token dans `sessionStorage.access`. Un indicateur
+non secret `logged_out` conserve une deconnexion volontaire dans cet onglet,
+meme au rechargement si le serveur n'a pas pu etre contacte. Une connexion
+reussie supprime cet indicateur.
 
 Le refresh token n'est pas manipule directement par le front. Le code suppose qu'il peut etre envoye automatiquement via cookie grace a `withCredentials: true`.
 
@@ -129,7 +132,10 @@ POST /users/token/refresh/
 
 Si un nouveau token est renvoye, il est stocke dans `sessionStorage`.
 
-Si le refresh echoue, le token local est supprime.
+Si le refresh echoue, le token local est supprime et `AuthProvider` est notifie :
+`authenticated` passe a `false`, `user` a `null` et `checking` a `false`.
+Les refresh simultanes partagent une seule requete ; une reponse tardive ne
+peut pas restaurer une session fermee entre-temps.
 
 ## AuthProvider
 
@@ -154,6 +160,9 @@ Au montage, il initialise la session :
 - si un access token existe, il essaye de charger `/users/` ;
 - sinon, il tente un refresh token ;
 - quand la verification est terminee, `checking` passe a `false`.
+
+L'etat initial est non authentifie jusqu'a cette verification. Une erreur de
+profil apres suppression du token ne restaure pas artificiellement l'etat connecte.
 
 ## Parametres du compte
 
@@ -290,4 +299,9 @@ La fonction `logout()` appelle :
 POST /users/logout/
 ```
 
-Puis elle supprime toujours le token local, meme si le backend ne repond pas.
+Le token et l'etat React sont supprimes meme si le backend ne repond pas.
+L'appel n'envoie aucun access token, afin de fonctionner avec un access expire.
+Un refresh deja en cours termine avant l'appel logout pour que le backend
+revoque le dernier cookie issu de sa rotation. Sa reponse ne peut pas restaurer
+l'access token local. Le refresh automatique reste bloque apres deconnexion
+jusqu'a une nouvelle connexion explicite dans cet onglet.

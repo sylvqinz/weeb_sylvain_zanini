@@ -6,7 +6,9 @@
 - `package.json` : dependances et scripts.
 - `vite.config.ts` : configuration Vite, React et Tailwind.
 - `eslint.config.js` : configuration ESLint.
-- `tsconfig*.json` : configuration TypeScript.
+- `tsconfig.app.json` : verification TypeScript du code de l'application.
+- `tsconfig.test.json` : verification TypeScript des tests Vitest et RTL.
+- `tsconfig.node.json` : verification des fichiers de configuration Node.
 
 ## `src/`
 
@@ -26,11 +28,13 @@
 - `ProtectedRoute.tsx` : protection generale des routes.
 - `AdminRoute.tsx` : protection admin.
 - `ScrollToTop.tsx` : retour en haut lors du changement de route.
+- `*.test.tsx` : tests unitaires des composants, places pres du code teste.
 
 ## `src/routes/`
 
 - `AppRoutes.tsx` : declaration des routes React.
 - `routeAccess.ts` : regles d'acces utilisees par `ProtectedRoute`.
+- `routeAccess.test.ts` : tests unitaires des routes publiques et invite.
 
 ## `src/context/`
 
@@ -53,6 +57,7 @@
 - `display.ts` : helpers de formatage pour l'affichage.
 - `admin.ts` : appels API admin.
 - `contact.ts` : envoi du formulaire de contact.
+- `*.test.ts` : tests unitaires des helpers et regles metier.
 
 ## `src/pages/`
 
@@ -69,3 +74,8 @@
 - `AdminDashboard.tsx` : administration.
 - `Contact.tsx` : formulaire de contact.
 - `NotFound.tsx` : page 404.
+
+## `tests/`
+
+- `setup.ts` : initialise les matchers `jest-dom` et le nettoyage RTL.
+- `session.test.mjs` : tests d'integration du client API et de la session.

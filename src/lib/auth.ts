@@ -1,4 +1,4 @@
-import { api, clearAccessToken, getAccessToken, publicPost, refreshStoredAccessToken, request, setAccessToken } from "./api";
+import { api, endLocalSession, getAccessToken, publicPost, refreshStoredAccessToken, request, setAccessToken, waitForPendingRefresh } from "./api";
 
 export type LoginPayload = {
   email: string;
@@ -243,11 +243,14 @@ export async function disableTwoFactor(code: string) {
 }
 
 export async function logout() {
+  endLocalSession();
   try {
-    await api.post("/users/logout/");
+    // Laisser finir une rotation de cookie deja lancee avant de revoquer ce cookie.
+    await waitForPendingRefresh();
+    await publicPost("/users/logout/", {});
   } catch {
     // The local session must be cleared even if the server-side logout endpoint is unavailable.
   } finally {
-    clearAccessToken();
+    endLocalSession();
   }
 }

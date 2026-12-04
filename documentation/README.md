@@ -22,6 +22,8 @@ Le frontend est une application React + TypeScript construite avec Vite, Tailwin
 - `ENVIRONMENT.md` : variables d'environnement.
 - `STYLES_ASSETS.md` : styles globaux et assets publics.
 - `ERROR_HANDLING.md` : gestion des erreurs cote front.
+- `TESTING.md` : strategie, conventions et organisation des tests.
+- `REX_FRONTEND.md` : rapport client et retour d'experience consolide du frontend.
 - `FILE_STRUCTURE.md` : role des principaux fichiers.
 
 ## Point d'entree

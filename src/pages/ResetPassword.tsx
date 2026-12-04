@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import Button from "../components/Button";
 import TextField from "../components/TextField";
 import { requestPasswordReset } from "../lib/auth";
+import { isApiErrorCode } from "../lib/api";
 
 export default function ResetPassword() {
   const [email, setEmail] = useState("");
@@ -18,8 +19,10 @@ export default function ResetPassword() {
     try {
       await requestPasswordReset({ email });
       setMessage("Si un compte est associé à cet email, vous recevrez des instructions.");
-    } catch {
-      setMessage("Impossible d’envoyer la demande de réinitialisation. Veuillez réessayer.");
+    } catch (error) {
+      setMessage(isApiErrorCode(error, "RATE_LIMITED") && error instanceof Error
+        ? error.message
+        : "Impossible d’envoyer la demande de réinitialisation. Veuillez réessayer.");
     } finally {
       setLoading(false);
     }

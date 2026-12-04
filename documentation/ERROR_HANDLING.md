@@ -19,6 +19,15 @@ Elle gere plusieurs formats :
 - `code` pour les codes metier comme `INVALID_CURRENT_PASSWORD` ;
 - `details` quand le backend renvoie une liste de messages, notamment pour
   `WEAK_PASSWORD`.
+- `retryAfterSeconds` pour les reponses 429 avec un header `Retry-After` valide.
+
+## Erreurs 429
+
+L'intercepteur central renvoie le code `RATE_LIMITED` avec un message invitant
+a patienter et le delai disponible. Il accepte un delai en secondes ou une date
+HTTP. Les pages affichent ce message sans rejouer automatiquement la requete.
+La demande de reset distingue cette erreur des autres erreurs generiques,
+sans reveler l'existence d'un compte.
 
 ## `publicPost`
 
