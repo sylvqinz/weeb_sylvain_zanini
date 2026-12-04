@@ -152,7 +152,7 @@ export default function Home() {
               accessibilité, et bien plus encore. Ne manquez aucune actualité du digital !
             </p>
             <Link
-              to="/news"
+              to="/blog"
               className="inline-flex items-center gap-2 text-purple-400 font-medium hover:gap-3 transition-all"
             >
               Lire les articles récents <span>→</span>

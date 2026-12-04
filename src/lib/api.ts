@@ -15,6 +15,22 @@ type RetriableRequestConfig = InternalAxiosRequestConfig & {
 
 let refreshTokenRequest: Promise<string | null> | null = null;
 let redirectingToLogin = false;
+let sessionVersion = 0;
+const sessionClearListeners = new Set<() => void>();
+
+export function subscribeToSessionClear(listener: () => void) {
+  sessionClearListeners.add(listener);
+  return () => { sessionClearListeners.delete(listener); };
+}
+
+export function endLocalSession() {
+  sessionStorage.setItem("logged_out", "true");
+  clearAccessToken();
+}
+
+export async function waitForPendingRefresh() {
+  await refreshTokenRequest;
+}
 
 function excludesAutomaticRefresh(config: RetriableRequestConfig) {
   const pathname = new URL(config.url ?? "", config.baseURL ?? window.location.origin).pathname;
@@ -39,12 +55,16 @@ export function getAccessToken() {
 }
 
 export function setAccessToken(token: string) {
+  sessionVersion += 1;
   sessionStorage.setItem("access", token);
+  sessionStorage.removeItem("logged_out");
   redirectingToLogin = false;
 }
 
 export function clearAccessToken() {
+  sessionVersion += 1;
   sessionStorage.removeItem("access");
+  sessionClearListeners.forEach((listener) => listener());
 }
 
 function extractRefreshToken(data: { access?: unknown }) {
@@ -53,10 +73,16 @@ function extractRefreshToken(data: { access?: unknown }) {
 }
 
 export function refreshStoredAccessToken() {
+  // Une deconnexion volontaire doit persister au rechargement, meme si le reseau a echoue.
+  if (sessionStorage.getItem("logged_out") === "true") return Promise.resolve(null);
+
   if (!refreshTokenRequest) {
+    const version = sessionVersion;
     refreshTokenRequest = api
       .post<{ access?: unknown }>("/users/token/refresh/", {}, { ...publicRequestConfig, withCredentials: true })
       .then((response) => {
+        // Une deconnexion ou une nouvelle connexion a invalide cette ancienne requete.
+        if (version !== sessionVersion) return null;
         const token = extractRefreshToken(response.data);
 
         if (!token) {
@@ -68,7 +94,7 @@ export function refreshStoredAccessToken() {
         return token;
       })
       .catch(() => {
-        clearAccessToken();
+        if (version === sessionVersion) clearAccessToken();
         return null;
       })
       .finally(() => {
@@ -82,13 +108,25 @@ export function refreshStoredAccessToken() {
 export class ApiError extends Error {
   code?: string;
   details?: string[];
+  retryAfterSeconds?: number;
 
-  constructor(message: string, code?: string, details?: string[]) {
+  constructor(message: string, code?: string, details?: string[], retryAfterSeconds?: number) {
     super(message);
     this.name = "ApiError";
     this.code = code;
     this.details = details;
+    this.retryAfterSeconds = retryAfterSeconds;
   }
+}
+
+function rateLimitError(retryAfter: unknown) {
+  const value = typeof retryAfter === "string" || typeof retryAfter === "number" ? String(retryAfter).trim() : "";
+  const delay = /^\d+(\.\d+)?$/.test(value) ? Number(value) : (Date.parse(value) - Date.now()) / 1000;
+  const seconds = Number.isFinite(delay) ? Math.max(0, Math.ceil(delay)) : undefined;
+  const message = seconds === undefined
+    ? "Trop de tentatives. Veuillez patienter avant de réessayer."
+    : `Trop de tentatives. Veuillez réessayer dans ${seconds} seconde${seconds > 1 ? "s" : ""}.`;
+  return new ApiError(message, "RATE_LIMITED", undefined, seconds);
 }
 
 function getErrorCode(data: unknown): string | undefined {
@@ -214,6 +252,10 @@ api.interceptors.response.use(
       return Promise.reject(error);
     }
 
+    if (error.response.status === 429) {
+      return Promise.reject(rateLimitError(error.response.headers["retry-after"]));
+    }
+
     const originalRequest = (error.config ?? error.response.config) as RetriableRequestConfig | undefined;
 
     if (
@@ -230,12 +272,14 @@ api.interceptors.response.use(
     // Un autre 401 a pu deja renouveler le token pendant cette requete.
     const currentToken = getAccessToken();
     const failedAuthorization = originalRequest.headers.get("Authorization");
+    // Un autre refresh a echoue, ou l'utilisateur s'est deconnecte entre-temps.
+    if (!currentToken && failedAuthorization) return Promise.reject(error);
     const token = currentToken && failedAuthorization !== `Bearer ${currentToken}`
       ? currentToken
       : await refreshStoredAccessToken();
 
     if (!token) {
-      redirectToLogin();
+      if (sessionStorage.getItem("logged_out") !== "true") redirectToLogin();
       return Promise.reject(error);
     }
 

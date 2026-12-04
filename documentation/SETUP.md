@@ -18,6 +18,9 @@ Le fichier `package.json` expose ces scripts :
 npm run dev
 npm run build
 npm run lint
+npm run typecheck
+npm test
+npm run test:watch
 npm run preview
 ```
 
@@ -55,5 +58,17 @@ Le build de production se lance avec :
 npm run build
 ```
 
-Le build execute d'abord `tsc -b`, puis `vite build`.
+Le build execute `vite build --mode production`. Le build staging est disponible
+avec `npm run build:staging`. La verification TypeScript de l'application et des
+tests se lance avec `npm run typecheck`.
+
+Les tests se lancent une fois avec `npm test`, ou en mode interactif avec
+`npm run test:watch`. Vitest utilise `jsdom` par defaut pour les composants React
+et React Testing Library est initialise dans `tests/setup.ts`. Les tests de
+regression de session utilisent explicitement l'environnement Node et le vrai
+client API avec des reponses Axios simulees : refresh, concurrence, invalidation,
+deconnexion et erreurs 429. Ils sont aussi executes dans la CI et ne remplacent
+pas les tests navigateur avec les cookies reels sur staging.
+
+Les conventions et la repartition des tests sont detaillees dans `TESTING.md`.
 

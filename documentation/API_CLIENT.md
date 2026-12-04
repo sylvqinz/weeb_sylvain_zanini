@@ -32,6 +32,10 @@ Fonctions associees :
 - `setAccessToken(token)`
 - `clearAccessToken()`
 
+`subscribeToSessionClear()` permet au contexte React de vider son etat lors
+d'une invalidation. `endLocalSession()` ajoute aussi un indicateur de deconnexion
+volontaire dans `sessionStorage`, qui bloque la restauration automatique.
+
 ## Intercepteur de requete
 
 Avant chaque requete, l'intercepteur lit `sessionStorage.access`.
@@ -66,6 +70,7 @@ ni redirection. Les erreurs autres que `401` ne declenchent pas de refresh.
 Les refresh concurrents partagent la meme promesse interne pour eviter de declencher plusieurs appels simultanes.
 Un `401` tardif utilise le token deja renouvele si celui de la requete initiale
 est different du token courant.
+Apres invalidation, un `401` tardif avec l'ancien token ne lance pas un second refresh.
 
 Si le refresh echoue :
 
@@ -87,8 +92,15 @@ Il est utilise pour les endpoints publics comme :
 - login ;
 - register ;
 - password reset request ;
-- password reset confirm ;
+- logout ;
 - confirmation de changement d'email.
+
+## Limitation de debit
+
+Les reponses `429` sont converties en `ApiError` avec le code `RATE_LIMITED`.
+Le message invite a patienter. Si `Retry-After` contient un nombre de secondes
+ou une date HTTP, `retryAfterSeconds` contient le delai restant arrondi vers le haut.
+Aucun rejeu automatique n'est lance pour une erreur 429.
 
 ## `request`
 

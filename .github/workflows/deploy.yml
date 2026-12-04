@@ -37,6 +37,12 @@ jobs:
       - name: Run ESLint
         run: npm run lint
 
+      - name: Check TypeScript
+        run: npm run typecheck
+
+      - name: Run tests
+        run: npm test
+
       - name: Build project
         run: npm run build
         env:

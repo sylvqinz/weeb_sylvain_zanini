@@ -16,14 +16,22 @@ import {
   type AuthUser,
 } from "../lib/auth";
 import { AuthContext, type AuthContextValue, type AuthProviderProps } from "./auth-context";
+import { subscribeToSessionClear } from "../lib/api";
 
 export function AuthProvider({ children }: AuthProviderProps) {
-  const [authenticated, setAuthenticated] = useState(hasAccessToken());
-  const [checking, setChecking] = useState(!hasAccessToken());
-  const [user, setUser] = useState<AuthUser | null>(() => getCurrentUserClaims());
+  const [authenticated, setAuthenticated] = useState(false);
+  const [checking, setChecking] = useState(true);
+  const [user, setUser] = useState<AuthUser | null>(null);
 
   useEffect(() => {
     let ignore = false;
+    let invalidated = false;
+    const unsubscribe = subscribeToSessionClear(() => {
+      invalidated = true;
+      setAuthenticated(false);
+      setUser(null);
+      setChecking(false);
+    });
 
     // Au chargement, on rehydrate la session depuis l'access token ou le refresh cookie.
     async function initializeSession() {
@@ -31,14 +39,15 @@ export function AuthProvider({ children }: AuthProviderProps) {
         try {
           const currentUser = await fetchCurrentUser();
 
-          if (!ignore) {
+          if (!ignore && !invalidated) {
             setAuthenticated(true);
             setUser(currentUser);
           }
         } catch {
-          if (!ignore) {
-            setAuthenticated(true);
-            setUser(getCurrentUserClaims());
+          if (!ignore && !invalidated) {
+            const sessionExists = hasAccessToken();
+            setAuthenticated(sessionExists);
+            setUser(sessionExists ? getCurrentUserClaims() : null);
           }
         } finally {
           if (!ignore) {
@@ -49,10 +58,12 @@ export function AuthProvider({ children }: AuthProviderProps) {
       }
 
       const token = await refreshAccessToken();
+      const currentUser = token ? await fetchCurrentUser().catch(() => getCurrentUserClaims()) : null;
 
-      if (!ignore) {
-        setAuthenticated(Boolean(token));
-        setUser(token ? await fetchCurrentUser().catch(() => getCurrentUserClaims()) : null);
+      if (!ignore && !invalidated) {
+        const sessionExists = Boolean(token) && hasAccessToken();
+        setAuthenticated(sessionExists);
+        setUser(sessionExists ? currentUser : null);
         setChecking(false);
       }
     }
@@ -61,6 +72,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
     return () => {
       ignore = true;
+      unsubscribe();
     };
   }, []);
 
@@ -119,17 +131,22 @@ export function AuthProvider({ children }: AuthProviderProps) {
         setUser((currentUser) => currentUser && { ...currentUser, is_two_factor_enabled: false });
       },
       async logout() {
-        await logoutRequest();
-        setAuthenticated(false);
-        setUser(null);
+        try {
+          await logoutRequest();
+        } finally {
+          setAuthenticated(false);
+          setUser(null);
+          setChecking(false);
+        }
       },
       async refreshSession() {
         const token = await refreshAccessToken();
         const currentUser = token ? await fetchCurrentUser().catch(() => getCurrentUserClaims()) : null;
 
-        setAuthenticated(Boolean(token));
-        setUser(currentUser);
-        return token;
+        const sessionExists = Boolean(token) && hasAccessToken();
+        setAuthenticated(sessionExists);
+        setUser(sessionExists ? currentUser : null);
+        return sessionExists ? token : null;
       },
     }),
     [authenticated, checking, user],

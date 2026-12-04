@@ -63,12 +63,29 @@ export default function Signup() {
             <TextField label="Prénom" type="text" value={firstName} onChange={(e) => setFirstName(e.target.value)} required align="center" />
             <TextField label="Nom" type="text" value={lastName} onChange={(e) => setLastName(e.target.value)} required align="center" />
             <TextField label="Email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required align="center" />
-            <TextField label="Password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required align="center" />
+            <div>
+              <TextField
+                label="Mot de passe"
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                autoComplete="new-password"
+                minLength={12}
+                aria-describedby="signup-password-rules"
+                required
+                align="center"
+              />
+              <p id="signup-password-rules" className="mt-3 text-sm text-gray-400">
+                Au moins 12 caractères, une majuscule et un caractère spécial.
+                Évitez les mots de passe courants, uniquement numériques ou trop proches de votre email, prénom ou nom.
+              </p>
+            </div>
             <TextField
               label="Confirmer le password"
               type="password"
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
+              autoComplete="new-password"
               required
               align="center"
             />
